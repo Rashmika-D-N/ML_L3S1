@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sri Lanka UGC Z-Score Cutoff Predictor</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="hero-badge">CM3720 Machine Learning • Official UGC Sri Lanka Multi-Year Data (2016–2024)</div>
+      <h1>Sri Lanka University Z-Score Cutoff Predictor</h1>
+      <p class="hero-sub">
+        Predict <strong id="targetYearBadge">2025/2026</strong> minimum Z-score cutoffs across all 25 districts,
+        21 state universities, and 150+ degree programs using a tuned <strong>Stacking Ensemble (LightGBM + XGBoost + CatBoost)</strong>.
+      </p>
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="predictor" type="button">Cutoff Predictor</button>
+        <button class="tab-btn" data-tab="eligibility" type="button">Student Eligibility Finder</button>
+        <button class="tab-btn" data-tab="insights" type="button">Model &amp; Benchmark Insights</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- TAB 1: CUTOFF PREDICTOR -->
+    <section id="tab-predictor" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Select District &amp; Degree Program</h2>
+          <p class="muted">Choose your G.C.E. A/L district and target university course to forecast next year's minimum Z-score cutoff.</p>
+
+          <form id="predictForm" class="form-stack">
+            <div class="field">
+              <label for="predDistrict">Administrative District (25 Districts)</label>
+              <select id="predDistrict" required></select>
+            </div>
+
+            <div class="field">
+              <label for="predStreamFilter">Filter by A/L Stream (Optional)</label>
+              <select id="predStreamFilter">
+                <option value="ALL">All A/L Streams</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="predCourse">Course of Study &amp; University</label>
+              <select id="predCourse" required></select>
+            </div>
+
+            <button type="submit" class="btn-primary" id="predictBtn">Predict Z-Score Cutoff</button>
+          </form>
+
+          <div class="info-note">
+            <strong>Cold-Start &amp; Demand Shift Handling:</strong> Predictions include a calibrated
+            <strong>80% confidence interval</strong>. Newer courses or districts with frequent <code>NQC</code>
+            automatically receive wider uncertainty margins.
+          </div>
+        </div>
+
+        <div class="card" id="predictResultCard">
+          <div id="predictEmpty" class="empty-state">
+            <p>Select a district and course, then click <strong>Predict Z-Score Cutoff</strong> to view the forecast and historical trend.</p>
+          </div>
+
+          <div id="predictResult" class="hidden">
+            <div class="result-header">
+              <div>
+                <div class="course-title" id="resCourseName">—</div>
+                <div class="uni-subtitle" id="resUniversity">—</div>
+              </div>
+              <div class="badges" id="resBadges"></div>
+            </div>
+
+            <div class="kpi-row">
+              <div class="kpi-box kpi-primary">
+                <span class="kpi-label">Predicted Cutoff (<span id="resTargetYr">2025/2026</span>)</span>
+                <span class="kpi-value" id="resPredZ">—</span>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">80% Expected Range</span>
+                <span class="kpi-value kpi-sm" id="resRange">—</span>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Last Observed Cutoff</span>
+                <span class="kpi-value kpi-sm" id="resLastZ">—</span>
+              </div>
+            </div>
+
+            <div class="ensemble-strip">
+              <span><strong>LightGBM:</strong> <code id="resLgb">—</code></span>
+              <span><strong>XGBoost:</strong> <code id="resXgb">—</code></span>
+              <span><strong>CatBoost:</strong> <code id="resCb">—</code></span>
+              <span><strong>Past NQC Rate:</strong> <code id="resNqc">—</code></span>
+            </div>
+
+            <div class="chart-wrap">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: STUDENT ELIGIBILITY FINDER -->
+    <section id="tab-eligibility" class="tab-panel">
+      <div class="card">
+        <h2>Student Course Eligibility Finder</h2>
+        <p class="muted">Enter your district, A/L stream, and Z-score to rank matching Sri Lankan state university programs as <strong>Safe</strong>, <strong>Borderline</strong>, or <strong>Competitive</strong>.</p>
+
+        <form id="eligForm" class="elig-grid">
+          <div class="field">
+            <label for="eligDistrict">Your District</label>
+            <select id="eligDistrict" required></select>
+          </div>
+          <div class="field">
+            <label for="eligStream">A/L Stream</label>
+            <select id="eligStream">
+              <option value="ALL">All Streams</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="eligUniversity">University (Optional)</label>
+            <select id="eligUniversity">
+              <option value="ALL">All State Universities</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="eligZ">Your Z-Score</label>
+            <input type="number" id="eligZ" step="0.0001" min="-3" max="4" value="1.6500" required />
+          </div>
+          <div class="field field-check">
+            <label class="checkbox-label">
+              <input type="checkbox" id="eligAptitude" checked />
+              Include Aptitude-Test Courses (#)
+            </label>
+            <button type="submit" class="btn-primary">Find Matching Courses</button>
+          </div>
+        </form>
+
+        <div id="eligSummary" class="elig-summary hidden">
+          <div class="pill pill-safe">Safe: <strong id="cntSafe">0</strong></div>
+          <div class="pill pill-borderline">Borderline: <strong id="cntBorder">0</strong></div>
+          <div class="pill pill-competitive">Competitive: <strong id="cntComp">0</strong></div>
+          <input type="text" id="eligSearch" class="search-input" placeholder="Search course or university..." />
+        </div>
+
+        <div class="table-wrap hidden" id="eligTableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Eligibility</th>
+                <th>Course of Study</th>
+                <th>University</th>
+                <th>Predicted Cutoff</th>
+                <th>80% Range</th>
+                <th>Your Margin</th>
+                <th>Flags</th>
+              </tr>
+            </thead>
+            <tbody id="eligTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MODEL INSIGHTS -->
+    <section id="tab-insights" class="tab-panel">
+      <div class="card">
+        <h2>Baseline vs. Complex Ensemble Evaluation (Unseen 2024/2025 Test Split)</h2>
+        <p class="muted">
+          Strict time-based validation: trained on <strong>2018–2022</strong> (24,535 rows), hyperparameter-tuned with Optuna on <strong>2023</strong> (5,503 rows),
+          and evaluated on untouched <strong>2024/2025</strong> UGC cutoffs (5,583 rows).
+        </p>
+
+        <div class="kpi-row" id="insightsKpis"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Val MAE (2023)</th>
+                <th>Test MAE (2024)</th>
+                <th>Test RMSE</th>
+                <th>Test R²</th>
+                <th>Within ±0.05</th>
+                <th>Within ±0.10</th>
+                <th>Cold-Start MAE</th>
+              </tr>
+            </thead>
+            <tbody id="benchmarkBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Data Source: University Grants Commission (UGC) of Sri Lanka • Predictions are statistical estimates and do not replace official UGC admission decisions.
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
