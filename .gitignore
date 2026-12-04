@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs & temporary files
+*.log
+.cache/
+.pytest_cache/
+
+# Raw PDFs can be kept locally if large (processed CSV will be committed & published)
+# Uncomment below if you prefer not to commit raw PDFs:
+# data/raw/*.pdf
+
+# Environment variables
+.env
