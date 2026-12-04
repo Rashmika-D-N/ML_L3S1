@@ -26,5 +26,6 @@ Thumbs.db
 # Keep raw PDFs local to avoid repo bloat (processed CSV is tracked & published)
 data/raw/*.pdf
 
-# Environment variables
+# Environment variables & submission archives
 .env
+*.zip
