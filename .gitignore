@@ -23,9 +23,8 @@ Thumbs.db
 .cache/
 .pytest_cache/
 
-# Raw PDFs can be kept locally if large (processed CSV will be committed & published)
-# Uncomment below if you prefer not to commit raw PDFs:
-# data/raw/*.pdf
+# Keep raw PDFs local to avoid repo bloat (processed CSV is tracked & published)
+data/raw/*.pdf
 
 # Environment variables
 .env
