@@ -2,85 +2,112 @@
 
 **CM3720 – Machine Learning Continuous Assessment**
 
-An end-to-end machine learning application built on official **University Grants Commission (UGC) of Sri Lanka** multi-year Z-score cutoff tables. The system predicts upcoming academic year minimum Z-score cutoffs per district, university, and degree program, and helps G.C.E. A/L students evaluate their admission eligibility (*Safe / Borderline / Competitive*) with uncertainty margins.
+An end-to-end machine learning application built on official **University Grants Commission (UGC) of Sri Lanka** multi-year Z-score cutoff tables (**2016/2017 – 2024/2025**). The system forecasts upcoming **2025/2026** minimum Z-score cutoffs across all **25 districts**, **21 state universities**, and **266 active degree programs**, and helps G.C.E. A/L students classify course eligibility (*Safe / Borderline / Competitive*) with calibrated 80% confidence intervals.
 
 ---
 
 ## Links
 
 * **GitHub Repository:** https://github.com/Rashmika-D-N/ML_L3S1
-* **Published Dataset:** *(To be added upon dataset publication on Kaggle / Hugging Face Datasets)*
-* **Live Deployed Application:** *(To be added upon deployment)*
+* **Published Dataset:** *(Add your Kaggle / Hugging Face Datasets URL once uploaded — CSV & Data Card ready in `data/processed/ugc_zscores_sri_lanka.csv` and `docs/DATA_CARD.md`)*
+* **Live Deployed Application:** *(Add your Render / Hugging Face Spaces live URL once deployed)*
 
 ---
 
-## Problem Statement & Sri Lankan Relevance
+## Dataset Summary
 
-Every year, hundreds of thousands of Sri Lankan G.C.E. Advanced Level (A/L) students apply for state university admissions through the UGC district-quota and all-island merit system. Because cutoffs vary widely across **25 districts**, **15+ state universities**, and **250+ degree programs**—and shift each year due to applicant demand and newly introduced courses—students often struggle to rank their course preferences effectively.
+* **Source:** Official UGC Sri Lanka annual Minimum "Z" Score Cutoff PDFs ([ugc.ac.lk](https://www.ugc.ac.lk))
+* **Total Extracted Records:** **60,725** (`47,105` numeric Z-scores + `13,620` `NQC` rows) with **0 cell parse errors**
+* **Coverage:** **8 academic years** (`2016/2017` and `2018/2019–2024/2025`, including New & Old Syllabus editions for 2019/2020 & 2020/2021), **25 districts**, **21 universities/campuses**, **150 canonical degree courses**
+* Full schema, cleaning rules, and limitations are documented in [docs/DATA_CARD.md](docs/DATA_CARD.md).
 
-This project uses multi-year official UGC Z-score records to:
-1. **Predict next-year Z-score cutoffs** with expected confidence ranges (handling both established courses and newly introduced courses via hierarchical features).
-2. **Recommend & classify university courses** for a student's district, stream, and Z-score.
+---
+
+## Model Evaluation (Strict Time-Based Split)
+
+* **Train:** `2018–2022` (24,535 numeric rows; `2016` used strictly as lag seed)
+* **Validation (Optuna Hyperparameter Tuning & Stacking):** `2023` (5,503 rows)
+* **Unseen Test:** `2024/2025` (5,583 rows, including 185 brand-new cold-start degree rows)
+
+| Model | Val MAE (2023) | Test MAE (2024) | Test RMSE | Test $R^2$ | Cold-Start MAE |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **Stacking Ensemble (40% LGBM + 20% XGB + 40% CatBoost)** | **0.11535** | 0.11381 | **0.16791** | **0.85108** | **0.17182** |
+| **LightGBM (Optuna Tuned)** | 0.11853 | **0.10755** | 0.17416 | 0.83979 | 0.17577 |
+| **XGBoost (Optuna Tuned)** | 0.11741 | 0.12196 | 0.17384 | 0.84037 | 0.18067 |
+| **CatBoost (Optuna Tuned)** | 0.11749 | 0.12323 | 0.17354 | 0.84092 | 0.17301 |
+| Naive Last-Year Prior *(Domain Benchmark)* | 0.11879 | 0.10644 | 0.17598 | 0.83642 | 0.17617 |
+| Single Decision Tree *(Baseline)* | 0.13529 | 0.13899 | 0.20508 | 0.77786 | 0.31041 |
+| Linear Regression *(Baseline)* | 0.12177 | 0.15933 | 0.20748 | 0.77262 | 0.17373 |
+| Ridge Regression *(Baseline)* | 0.12174 | 0.16532 | 0.21410 | 0.75789 | 0.19669 |
+
+### Key Modeling Innovations
+* **Year-Centered Residual Learning:** Removes unpredictable year-wide macro A/L exam-difficulty shocks (such as 2020–2022 COVID-era negative drift of `-0.02` to `-0.05/yr`) during training so the ensemble learns generalizable course, district, and mean-reversion dynamics.
+* **Cold-Start Handling:** Hierarchical fallbacks (`university`, `academic_field`, `al_stream`, `district`) + native `NaN` handling reduce Cold-Start MAE by **44.6%** vs. the Decision Tree baseline (`0.1718` vs `0.3104`).
+* **Calibrated Uncertainty:** Split-conformal **80% prediction intervals** stratified by course maturity achieved **77.0%** empirical coverage on unseen `2024/2025` cutoffs.
 
 ---
 
 ## Project Structure
 
 ```text
-├── app/                   # FastAPI backend & web frontend
-│   └── static/            # HTML, CSS, JS frontend assets
+├── app/                   # FastAPI backend & interactive HTML/CSS/JS frontend
+│   ├── main.py            # REST API (/api/predict, /api/eligible, /api/metadata, /api/model-stats)
+│   ├── predictor.py       # Stacking ensemble inference engine
+│   └── static/            # Responsive web UI with Chart.js trend visualizations
 ├── data/
-│   ├── raw/               # Official UGC Z-score cutoff PDFs (by academic year)
-│   └── processed/         # Cleaned, merged multi-year CSV dataset
-├── docs/                  # Data card & documentation
-├── models/                # Trained model artifacts & metadata
-├── notebooks/             # Exploratory Data Analysis (EDA)
+│   ├── raw/               # Official UGC PDFs (ignored in Git; parser reads from here)
+│   └── processed/         # ugc_zscores_sri_lanka.csv & ugc_modeling_features.csv
+├── docs/
+│   ├── DATA_CARD.md       # Complete dataset documentation
+│   └── figures/           # 7 EDA, model comparison, and SHAP explainability charts
+├── models/                # Trained ensemble artifacts, inference lookup & metrics JSON
 ├── src/
-│   ├── data/              # PDF extraction & dataset compilation scripts
-│   ├── features/          # Leak-free temporal & hierarchical feature engineering
-│   └── models/            # Baselines, ensemble training, tuning & evaluation
-├── requirements.txt
+│   ├── data/              # parse_ugc_pdfs.py & eda.py
+│   ├── features/          # build_features.py (leak-free temporal & hierarchical features)
+│   └── models/            # common.py, train_baselines.py & train_ensemble.py
+├── Dockerfile             # Container image for Render / Hugging Face Spaces
+├── render.yaml            # One-click Render Blueprint deployment config
+├── requirements.txt       # Full training + EDA + app dependencies
+├── requirements-app.txt   # Slim runtime dependencies for fast cloud deployment
 └── README.md
 ```
 
 ---
 
-## Modeling Approach
+## Setup & Run Locally
 
-* **Validation Strategy:** Strict time-based split (training on earlier academic years and evaluating on the latest unseen academic year to avoid temporal leakage).
-* **Baselines:** Linear Regression, Ridge Regression, and single Decision Tree Regressor.
-* **Complex Models:** CatBoost, LightGBM, and a Stacking Ensemble with hyperparameter tuning.
-* **Cold-Start & Drift Mitigation:** Hierarchical aggregations (university, field, stream, district) with native missing-value handling for newly introduced courses, plus trend/momentum features and prediction intervals.
-
----
-
-## Setup & Run Instructions
-
-### 1. Clone the repository
 ```bash
 git clone https://github.com/Rashmika-D-N/ML_L3S1.git
 cd ML_L3S1
-```
-
-### 2. Create a virtual environment & install dependencies
-```bash
 python -m venv .venv
-# Windows (PowerShell)
-.\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1   # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Build dataset & train models *(coming in next commits)*
+### Reproduce Pipeline (Optional — trained artifacts are already in `models/`)
 ```bash
-# Step 1: Parse official UGC PDFs in data/raw/
-python -m src.data.parse_ugc_pdfs
-
-# Step 2: Train baselines and ensemble models
-python -m src.models.train
+python -m src.data.parse_ugc_pdfs     # Parse official UGC PDFs in data/raw/
+python -m src.features.build_features # Build leak-free feature table
+python -m src.data.eda                # Generate EDA figures in docs/figures/
+python -m src.models.train_baselines  # Train & evaluate lecture baselines
+python -m src.models.train_ensemble   # Tune LightGBM/XGBoost/CatBoost + Stacking + SHAP
 ```
 
-### 4. Run the FastAPI application locally
+### Run the Web Application Locally
 ```bash
 uvicorn app.main:app --reload
 ```
-Then open `http://127.0.0.1:8000` in your browser.
+Open `http://127.0.0.1:8000` (interactive API docs at `http://127.0.0.1:8000/docs`).
+
+---
+
+## Deploying Publicly (Render or Hugging Face Spaces)
+
+### Option A: Render (Recommended — Free Tier via GitHub)
+1. Go to [render.com](https://render.com) → **New +** → **Blueprint** (or **Web Service**).
+2. Connect your GitHub repo `Rashmika-D-N/ML_L3S1`.
+3. Render automatically detects `render.yaml` and `Dockerfile`, builds the slim container, and exposes your public HTTPS link!
+
+### Option B: Hugging Face Spaces (Docker)
+1. Create a new **Space** on [huggingface.co/spaces](https://huggingface.co/spaces) with SDK = **Docker**.
+2. Push this repo (or link GitHub) — the `Dockerfile` already exposes port `7860` expected by HF Spaces.
