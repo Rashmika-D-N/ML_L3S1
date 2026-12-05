@@ -1,0 +1,10 @@
+# Dependencies for Hugging Face Spaces (Gradio SDK — zero payment card required)
+gradio>=4.44.0
+pandas>=2.1.0
+numpy>=1.26.0
+scikit-learn>=1.4.0
+lightgbm>=4.3.0
+catboost>=1.2.5
+xgboost>=2.0.3
+joblib>=1.4.0
+matplotlib>=3.8.0
