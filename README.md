@@ -9,8 +9,8 @@ An end-to-end machine learning application built on official **University Grants
 ## Links
 
 * **GitHub Repository:** https://github.com/Rashmika-D-N/ML_L3S1
-* **Published Dataset:** *(Add your Kaggle / Hugging Face Datasets URL once uploaded — CSV & Data Card ready in `data/processed/ugc_zscores_sri_lanka.csv` and `docs/DATA_CARD.md`)*
-* **Live Deployed Application:** *(Add your Render / Hugging Face Spaces live URL once deployed)*
+* **Published Dataset (Hugging Face Datasets):** https://huggingface.co/datasets/MeGaMiNd998/sri-lanka-ugc-zscore-cutoffs
+* **Live Deployed Application (Hugging Face Spaces):** https://huggingface.co/spaces/MeGaMiNd998/sl-ugc-zscore-predictor
 
 ---
 

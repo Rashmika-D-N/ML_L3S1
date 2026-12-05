@@ -78,7 +78,17 @@ def build_pdf() -> None:
             va="top",
             linespacing=1.6,
         )
-        fig.text(0.06, 0.07, "GitHub: https://github.com/Rashmika-D-N/ML_L3S1", color=GOLD, fontsize=12, fontweight="bold")
+        fig.text(
+            0.06,
+            0.13,
+            "GitHub:  https://github.com/Rashmika-D-N/ML_L3S1\n"
+            "Dataset: https://huggingface.co/datasets/MeGaMiNd998/sri-lanka-ugc-zscore-cutoffs\n"
+            "Live App: https://huggingface.co/spaces/MeGaMiNd998/sl-ugc-zscore-predictor",
+            color=GOLD,
+            fontsize=11,
+            fontweight="bold",
+            linespacing=1.45,
+        )
         fig.text(0.94, 0.07, "1 / 7", color=MUTED, fontsize=10, ha="right")
         pdf.savefig(fig, facecolor=BG)
         plt.close(fig)
@@ -149,8 +159,8 @@ def build_pdf() -> None:
         pdf.savefig(fig, facecolor=BG)
         plt.close(fig)
 
-        # Slide 6: Live Deployed FastAPI Application Demo
-        fig = new_slide("Live Deployed ML Application (FastAPI + Web UI)", "Containerized with Docker (1.42 MB ensemble bundle) — Public Cloud Deployment", 6)
+        # Slide 6: Live Deployed Application Demo
+        fig = new_slide("Live Deployed ML Application (Hugging Face Spaces)", "Publicly deployed at huggingface.co/spaces/MeGaMiNd998/sl-ugc-zscore-predictor", 6)
         add_bullets(
             fig,
             [

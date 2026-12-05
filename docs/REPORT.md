@@ -8,8 +8,8 @@
 
 ## Required Project Links
 * **Public GitHub Repository:** https://github.com/Rashmika-D-N/ML_L3S1
-* **Published Dataset (Kaggle / Hugging Face):** `<INSERT_PUBLISHED_DATASET_URL>`
-* **Live Deployed Application (Render / HF Spaces):** `<INSERT_DEPLOYED_APP_URL>`
+* **Published Dataset (Hugging Face Datasets):** https://huggingface.co/datasets/MeGaMiNd998/sri-lanka-ugc-zscore-cutoffs
+* **Live Deployed Application (Hugging Face Spaces):** https://huggingface.co/spaces/MeGaMiNd998/sl-ugc-zscore-predictor
 
 ---
 
@@ -111,7 +111,7 @@ The production ensemble was refit on all `2018–2024` labeled data (`models/ens
   1. **Cutoff Predictor:** District + Stream + Course selector → `2025/2026` predicted Z-score, 80% confidence band, individual LightGBM/XGBoost/CatBoost consensus, maturity badge, and interactive **Chart.js** historical trend (2016–2025).
   2. **Student Eligibility Finder:** Enter District, A/L Stream, and Z-score → instant vectorized ranking of matching courses tagged **Safe / Borderline / Competitive** with click-to-inspect drilldown.
   3. **Model & Benchmark Insights:** Live evaluation leaderboard and uncertainty coverage metrics.
-* **Deployment:** Containerized via `Dockerfile` (`python:3.10-slim` + `requirements-app.txt`) and `render.yaml` for public cloud deployment on **Render / Hugging Face Spaces**.
+* **Deployment:** Deployed publicly on **Hugging Face Spaces** (`https://huggingface.co/spaces/MeGaMiNd998/sl-ugc-zscore-predictor`) via [app.py](../app.py) (Gradio 3-tab interface wrapping `app/predictor.py`), with a full **FastAPI + Docker** backend (`app/main.py`, `Dockerfile`, `render.yaml`) also provided in the repository for REST API and local/containerized serving.
 
 ---
 
