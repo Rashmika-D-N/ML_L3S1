@@ -6,6 +6,13 @@ import gradio as gr
 import matplotlib.pyplot as plt
 import pandas as pd
 
+try:
+    import spaces
+    gpu_decorator = spaces.GPU
+except ImportError:
+    def gpu_decorator(fn):
+        return fn
+
 from app.predictor import UGCZScorePredictor
 
 predictor = UGCZScorePredictor()
@@ -134,6 +141,7 @@ def run_cutoff_prediction(district: str, course_label: str):
     return summary_md, fig
 
 
+@gpu_decorator
 def run_eligibility_finder(
     district: str,
     al_stream: str,
@@ -205,7 +213,7 @@ DEFAULT_COURSE = next(
     DEFAULT_COURSES[0],
 )
 
-with gr.Blocks(theme=gr.themes.Soft(primary_hue="sky"), title="Sri Lanka UGC Z-Score Cutoff Predictor") as demo:
+with gr.Blocks(title="Sri Lanka UGC Z-Score Cutoff Predictor") as demo:
     gr.Markdown(
         """
 # 🎓 Sri Lanka University Admission Z-Score Cutoff Predictor
@@ -265,4 +273,4 @@ Powered by an Optuna-tuned **Stacking Ensemble (40% LightGBM + 20% XGBoost + 40%
 
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(theme=gr.themes.Soft(primary_hue="sky"))
