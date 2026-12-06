@@ -19,6 +19,7 @@
       <nav class="tabs" role="tablist">
         <button class="tab-btn active" data-tab="predictor" type="button">Cutoff Predictor</button>
         <button class="tab-btn" data-tab="eligibility" type="button">Student Eligibility Finder</button>
+        <button class="tab-btn" data-tab="degrees" type="button">Find Degrees for Me</button>
         <button class="tab-btn" data-tab="insights" type="button">Model &amp; Benchmark Insights</button>
       </nav>
     </div>
@@ -166,7 +167,50 @@
       </div>
     </section>
 
-    <!-- TAB 3: MODEL INSIGHTS -->
+    <section id="tab-degrees" class="tab-panel">
+      <div class="card">
+        <h2>Find Degrees for Me</h2>
+        <p class="muted">Rank degree options by your interests, A/L subjects and the predicted admission cutoff.</p>
+        <form id="degreeForm" class="form-stack">
+          <div class="degree-grid">
+            <div class="field">
+              <label for="degreeDistrict">Your district</label>
+              <select id="degreeDistrict" required></select>
+            </div>
+            <div class="field">
+              <label for="degreeStream">A/L stream</label>
+              <select id="degreeStream" required></select>
+            </div>
+            <div class="field">
+              <label for="degreeZ">Your Z-score</label>
+              <input id="degreeZ" type="number" step="0.0001" min="-3" max="4" required />
+            </div>
+          </div>
+          <div class="degree-grid" id="degreeSubjects"></div>
+          <datalist id="degreeSubjectOptions"></datalist>
+          <fieldset class="degree-interests">
+            <legend>Fields of interest</legend>
+            <div id="degreeInterests" class="degree-options"></div>
+          </fieldset>
+          <button type="submit" class="btn-primary" id="degreeBtn" disabled>Find Degrees</button>
+        </form>
+        <p class="info-note">A/L rule checks use the <a href="https://www.ugc.ac.lk/downloads/admissions/Handbook_2025_26/student_handbook_english.pdf" target="_blank" rel="noopener">2025/26 UGC handbook</a>. Check the listed O/L, aptitude and general admission requirements before applying.</p>
+        <p id="degreeSummary" role="status" aria-live="polite"></p>
+        <div class="table-wrap hidden" id="degreeTableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th><th>Degree &amp; university</th><th>Interest match</th><th>Requirements</th>
+                <th>Forecast cutoff</th><th>80% range</th><th>Z-score gap</th><th>Outlook</th>
+              </tr>
+            </thead>
+            <tbody id="degreeTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODEL INSIGHTS -->
     <section id="tab-insights" class="tab-panel">
       <div class="card">
         <h2>Baseline vs. Complex Ensemble Evaluation (Unseen 2024/2025 Test Split)</h2>

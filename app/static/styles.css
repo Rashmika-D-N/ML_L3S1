@@ -122,6 +122,22 @@ body {
   gap: 14px;
 }
 
+.degree-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 14px;
+}
+.degree-subject { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+.degree-interests { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+.degree-interests legend { padding: 0 6px; }
+.degree-options { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.degree-options label { display: flex; align-items: center; gap: 6px; }
+#degreeBtn { align-self: flex-start; }
+#degreeBtn:disabled { opacity: 0.6; cursor: wait; }
+#tab-degrees a { color: #7dd3fc; }
+#tab-degrees .table-wrap { max-height: 580px; overflow: auto; }
+#tab-degrees th { position: sticky; top: 0; background: var(--surface); }
+
 .field label {
   display: block;
   font-size: 0.84rem;

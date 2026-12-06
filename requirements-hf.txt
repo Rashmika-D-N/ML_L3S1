@@ -8,3 +8,4 @@ catboost>=1.2.5
 xgboost>=2.0.3
 joblib>=1.4.0
 matplotlib>=3.8.0
+pydantic>=2.7.0

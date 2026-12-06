@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app import main
 from app.predictor import UGCZScorePredictor
+from app.recommendations import RecommendationRequest, STREAM_PRESETS
 
 
 def run_tests() -> None:
@@ -75,6 +76,42 @@ def run_tests() -> None:
     )
     assert sum(elig["counts"].values()) == len(meta["courses"])
     print(f"[PASS] Eligibility Finder (Galle, Z=1.65, ALL): {elig['counts']}")
+
+    # Verify both Physical Science presets, including programmes that share a catalogue stream.
+    for stream, excluded, included in (
+        ("Physical Science", "PHYSICAL SCIENCE - ICT", "ENGINEERING"),
+        ("Physical Science / Common", "ENGINEERING", "PHYSICAL SCIENCE - ICT"),
+    ):
+        profile = RecommendationRequest(
+            district="COLOMBO", student_zscore=1.60, al_stream=stream,
+            subjects=[
+                {"subject": subject, "grade": grade}
+                for subject, grade in zip(STREAM_PRESETS[stream], ("C", "S", "S"))
+            ],
+            interests=["Computing & IT"],
+        )
+        result = main.find_degrees(profile)
+        assert result["target_academic_year"] == result["handbook_academic_year"]
+        assert result["results"][0]["interest_match"] is True
+        rows = result["results"]
+        program_names = {r["course_name"] for r in rows}
+        assert excluded not in program_names and included in program_names
+        ucsc = next(r for r in rows if r["course_name"] == "COMPUTER SCIENCE" and r["university"] == "University of Colombo School of Computing")
+        assert ucsc["al_requirements"] == "A/L rules met" and ucsc["predicted_z_score"] == p1["predicted_z_score"]
+        assert ucsc["handbook_page"] == 70
+        assert any(r["al_requirements"] == "Check UGC requirements" for r in rows)
+
+        matched_cutoffs = [
+            r["predicted_z_score"] for r in rows
+            if r["interest_match"] and r["handbook_page"] is not None
+        ]
+        reachable = [cutoff for cutoff in matched_cutoffs if cutoff <= profile.student_zscore]
+        stretch = [cutoff for cutoff in matched_cutoffs if cutoff > profile.student_zscore]
+        assert len(reachable) >= 2 and len(stretch) >= 2
+        assert matched_cutoffs == sorted(reachable, reverse=True) + sorted(stretch)
+
+    print("[PASS] Degree recommendations distinguish Chemistry and ICT combinations and retain UCSC in both")
+    print("[PASS] Verified interest matches show highest reachable cutoffs first, then nearest stretch options")
 
     print("\nALL END-TO-END VERIFICATION TESTS PASSED!")
 

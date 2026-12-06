@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import os
+
+ON_ZEROGPU = os.getenv("SPACES_ZERO_GPU") == "1" or os.getenv("ACCELERATOR") == "zero"
+if ON_ZEROGPU:
+    import spaces
+
 import gradio as gr
 import matplotlib.pyplot as plt
 import pandas as pd
-
-try:
-    import spaces
-    gpu_decorator = spaces.GPU
-except ImportError:
-    def gpu_decorator(fn):
-        return fn
+from pydantic import ValidationError
 
 from app.predictor import UGCZScorePredictor
+from app.recommendations import (
+    STREAM_PRESETS, RecommendationRequest, recommend_degrees, recommendation_options,
+)
 
 predictor = UGCZScorePredictor()
 meta = predictor.get_metadata()
@@ -22,6 +25,7 @@ stats = predictor.comparison
 DISTRICTS = meta["districts"]
 STREAMS = ["ALL"] + meta["streams"]
 UNIVERSITIES = ["ALL"] + meta["universities"]
+RECOMMENDATION_OPTIONS = recommendation_options(meta)
 ALL_COURSES = sorted(
     meta["courses"],
     key=lambda c: (c["course_name"], c["university"]),
@@ -141,7 +145,6 @@ def run_cutoff_prediction(district: str, course_label: str):
     return summary_md, fig
 
 
-@gpu_decorator
 def run_eligibility_finder(
     district: str,
     al_stream: str,
@@ -207,6 +210,53 @@ def build_benchmark_df() -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("Test RMSE").reset_index(drop=True)
 
 
+def prefill_subjects(stream: str):
+    subjects = STREAM_PRESETS.get(stream) or (None, None, None)
+    return tuple(value for subject in subjects for value in (subject, None))
+
+
+def run_degree_finder(district, z_score, stream, interests, subject1, grade1, subject2, grade2, subject3, grade3):
+    try:
+        profile = RecommendationRequest(
+            district=district, student_zscore=z_score, al_stream=stream, interests=interests,
+            subjects=[
+                {"subject": subject or "", "grade": grade or ""}
+                for subject, grade in ((subject1, grade1), (subject2, grade2), (subject3, grade3))
+            ],
+        )
+        shortlist = recommend_degrees(predictor, profile)
+    except ValidationError as exc:
+        entry = exc.errors()[0]
+        field = entry["loc"][0]
+        messages = {
+            "student_zscore": "Enter a Z-score between −3 and 4.",
+            "al_stream": "Select an A/L stream.",
+            "interests": "Select at least one field of interest.",
+            "subjects": "Enter three different subjects and select a grade for each.",
+        }
+        raise gr.Error(messages.get(field, entry["msg"])) from exc
+    except ValueError as exc:
+        raise gr.Error(str(exc)) from exc
+
+    rows = []
+    for rank, course in enumerate(shortlist["results"], start=1):
+        checks = [course["al_requirements"], *course["additional_checks"]]
+        if course["handbook_page"] is not None:
+            checks.append(f"Handbook p. {course['handbook_page']}")
+        rows.append([
+            rank, course["course_name"], course["university"],
+            ("Matches " if course["interest_match"] else "Other field: ") + course["academic_field"],
+            ". ".join(checks), course["predicted_z_score"],
+            f"{course['confidence_80_low']:.4f} to {course['confidence_80_high']:.4f}",
+            f"{course['margin']:+.4f}", course["forecast_outlook"],
+        ])
+    summary = shortlist["message"] or (
+        f"**{len(rows)} course options** for {shortlist['target_academic_year']}. "
+        f"{shortlist['excluded_by_al']} did not match the verified A/L rules."
+    )
+    return summary, rows
+
+
 DEFAULT_COURSES = course_choices_for_stream("ALL")
 DEFAULT_COURSE = next(
     (c for c in DEFAULT_COURSES if "COMPUTER SCIENCE — University of Colombo School of Computing" == c),
@@ -239,6 +289,7 @@ Powered by an Optuna-tuned **Stacking Ensemble (40% LightGBM + 20% XGBoost + 40%
             demo.load(run_cutoff_prediction, inputs=[pred_dist, pred_course], outputs=[pred_md, pred_plot])
 
         with gr.Tab("🎯 Student Eligibility Finder"):
+            gr.Markdown("Compare your Z-score with predicted cutoffs across courses. Safe, Borderline and Competitive describe the forecast gap.")
             with gr.Row():
                 elig_dist = gr.Dropdown(choices=DISTRICTS, value="COLOMBO", label="Your District")
                 elig_stream = gr.Dropdown(choices=STREAMS, value="ALL", label="A/L Stream")
@@ -250,10 +301,51 @@ Powered by an Optuna-tuned **Stacking Ensemble (40% LightGBM + 20% XGBoost + 40%
             elig_md = gr.Markdown()
             elig_df = gr.Dataframe(interactive=False, wrap=True)
 
+            eligibility_inputs = [elig_dist, elig_stream, elig_uni, elig_z, elig_apt]
+            eligibility_outputs = [elig_md, elig_df]
             elig_btn.click(
                 run_eligibility_finder,
-                inputs=[elig_dist, elig_stream, elig_uni, elig_z, elig_apt],
-                outputs=[elig_md, elig_df],
+                inputs=eligibility_inputs,
+                outputs=eligibility_outputs,
+            )
+            if ON_ZEROGPU:
+                # Spaces requires a registered GPU event at startup. Normal predictions use the CPU button.
+                with gr.Accordion("Deployment diagnostics", open=False):
+                    gr.Button("Test finder through ZeroGPU").click(
+                        spaces.GPU(duration=10)(run_eligibility_finder),
+                        inputs=eligibility_inputs,
+                        outputs=eligibility_outputs,
+                        api_name="eligibility_zerogpu",
+                    )
+
+        with gr.Tab("Find Degrees for Me"):
+            gr.Markdown("Rank degrees by your interests, A/L subjects and the predicted admission cutoff.")
+            with gr.Row():
+                degree_district = gr.Dropdown(choices=DISTRICTS, value="COLOMBO", label="District")
+                degree_z = gr.Number(minimum=-3.0, maximum=4.0, step=0.0001, label="Your Z-score")
+                degree_stream = gr.Dropdown(choices=list(STREAM_PRESETS), label="A/L stream")
+            degree_subjects = []
+            with gr.Row():
+                for number in range(1, 4):
+                    with gr.Column():
+                        degree_subjects.extend([
+                            gr.Dropdown(choices=RECOMMENDATION_OPTIONS["subjects"], allow_custom_value=True, label=f"A/L subject {number}"),
+                            gr.Dropdown(choices=list(RECOMMENDATION_OPTIONS["grades"]), label=f"Grade {number}"),
+                        ])
+            degree_interests = gr.Dropdown(choices=RECOMMENDATION_OPTIONS["interests"], multiselect=True, label="Fields of interest")
+            gr.Markdown("A/L rule checks use the [2025/26 UGC handbook](https://www.ugc.ac.lk/downloads/admissions/Handbook_2025_26/student_handbook_english.pdf). Check the listed O/L, aptitude and general admission requirements before applying.")
+            degree_button = gr.Button("Find Degrees", variant="primary")
+            degree_summary = gr.Markdown()
+            degree_results = gr.Dataframe(
+                headers=["Rank", "Degree", "University", "Interest match", "Requirements", "Forecast cutoff", "80% range", "Z-score gap", "Outlook"],
+                datatype=["number", "str", "str", "str", "str", "number", "str", "str", "str"],
+                interactive=False, wrap=True,
+            )
+            degree_stream.change(prefill_subjects, inputs=degree_stream, outputs=degree_subjects)
+            degree_button.click(
+                run_degree_finder,
+                inputs=[degree_district, degree_z, degree_stream, degree_interests, *degree_subjects],
+                outputs=[degree_summary, degree_results],
             )
 
         with gr.Tab("📊 Model & Benchmark Insights"):

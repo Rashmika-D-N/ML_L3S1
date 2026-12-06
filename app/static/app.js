@@ -19,6 +19,7 @@ async function initApp() {
   ]);
   metadata = await metaRes.json();
   const stats = await statsRes.json();
+  initDegreeFinder(metadata);
 
   document.getElementById("targetYearBadge").textContent = metadata.target_academic_year;
 
@@ -59,6 +60,126 @@ async function initApp() {
     document.getElementById("predCourse").value = csOpt.value;
   }
   await runCutoffPrediction();
+}
+
+function initDegreeFinder(meta) {
+  const options = meta.recommendation_options;
+  const form = document.getElementById("degreeForm");
+  const stream = document.getElementById("degreeStream");
+  const district = document.getElementById("degreeDistrict");
+  const subjects = document.getElementById("degreeSubjects");
+  const interests = document.getElementById("degreeInterests");
+  const button = document.getElementById("degreeBtn");
+
+  meta.districts.forEach((name) => district.add(new Option(name, name)));
+  district.value = "COLOMBO";
+  stream.add(new Option("Choose your stream", ""));
+  Object.keys(options.presets).forEach((name) => stream.add(new Option(name, name)));
+  const subjectOptions = document.getElementById("degreeSubjectOptions");
+  options.subjects.forEach((name) => subjectOptions.append(new Option(name, name)));
+
+  for (let number = 1; number <= 3; number++) {
+    const row = document.createElement("div");
+    row.className = "degree-subject";
+    row.innerHTML = `<div class="field">
+      <label for="degreeSubject${number}">A/L subject ${number}</label>
+      <input id="degreeSubject${number}" name="subject" class="search-input" list="degreeSubjectOptions" maxlength="100" required />
+    </div><div class="field">
+      <label for="degreeGrade${number}">Grade ${number}</label>
+      <select id="degreeGrade${number}" name="grade" required></select>
+    </div>`;
+    const grade = row.querySelector("select");
+    grade.add(new Option("Grade", ""));
+    options.grades.forEach((value) => grade.add(new Option(value, value)));
+    subjects.append(row);
+  }
+
+  options.interests.forEach((name) => {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "interest";
+    checkbox.value = name;
+    label.append(checkbox, document.createTextNode(name));
+    interests.append(label);
+  });
+
+  stream.addEventListener("change", () => {
+    const preset = options.presets[stream.value] || [];
+    subjects.querySelectorAll("input").forEach((input, index) => { input.value = preset[index] || ""; });
+    subjects.querySelectorAll("select").forEach((select) => { select.value = ""; });
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const selected = data.getAll("interest");
+    const summary = document.getElementById("degreeSummary");
+    document.getElementById("degreeTableWrap").classList.add("hidden");
+    if (!selected.length) {
+      summary.textContent = "Select at least one field of interest.";
+      return;
+    }
+
+    button.disabled = true;
+    summary.textContent = "Finding degree options…";
+    try {
+      const grades = data.getAll("grade");
+      const response = await fetch("/api/recommendations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          district: district.value,
+          al_stream: stream.value,
+          student_zscore: document.getElementById("degreeZ").valueAsNumber,
+          interests: selected,
+          subjects: data.getAll("subject").map((subject, index) => ({ subject, grade: grades[index] })),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const message = Array.isArray(result.detail) ? result.detail[0]?.msg : result.detail;
+        throw new Error(message || "The degree finder could not finish this request.");
+      }
+      renderDegreeResults(result);
+    } catch (error) {
+      summary.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  button.disabled = false;
+}
+
+function renderDegreeResults(result) {
+  const body = document.getElementById("degreeTableBody");
+  body.replaceChildren();
+  document.getElementById("degreeSummary").textContent = result.message ||
+    `${result.results.length} course options for ${result.target_academic_year}. ${result.excluded_by_al} did not match the verified A/L rules.`;
+
+  result.results.forEach((course, index) => {
+    const checks = [course.al_requirements, ...course.additional_checks].join(". ");
+    const row = body.insertRow();
+    [
+      index + 1,
+      `${course.course_name} — ${course.university}`,
+      (course.interest_match ? "Matches " : "Other field: ") + course.academic_field,
+      checks,
+      course.predicted_z_score.toFixed(4),
+      `${course.confidence_80_low.toFixed(4)} to ${course.confidence_80_high.toFixed(4)}`,
+      (course.margin >= 0 ? "+" : "") + course.margin.toFixed(4),
+      course.forecast_outlook,
+    ].forEach((value) => { row.insertCell().textContent = value; });
+    if (course.handbook_url) {
+      const link = document.createElement("a");
+      link.href = course.handbook_url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = `Handbook p. ${course.handbook_page}`;
+      row.cells[3].append(document.createElement("br"), link);
+    }
+  });
+  document.getElementById("degreeTableWrap").classList.toggle("hidden", result.results.length === 0);
 }
 
 function populateCourseDropdown(streamFilter) {

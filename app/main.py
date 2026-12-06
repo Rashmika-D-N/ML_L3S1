@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.predictor import UGCZScorePredictor
+from app.recommendations import RecommendationRequest, recommend_degrees, recommendation_options
 
 STATIC_DIR = Path(__file__).parent / "static"
 predictor: Optional[UGCZScorePredictor] = None
@@ -74,7 +75,9 @@ def health():
 def get_metadata():
     if predictor is None:
         raise HTTPException(status_code=503, detail="Model not loaded yet")
-    return predictor.get_metadata()
+    metadata = predictor.get_metadata()
+    metadata["recommendation_options"] = recommendation_options(metadata)
+    return metadata
 
 
 @app.get("/api/model-stats")
@@ -106,5 +109,15 @@ def find_eligible(req: EligibilityRequest):
             university=req.university,
             include_aptitude=req.include_aptitude,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/recommendations")
+def find_degrees(req: RecommendationRequest):
+    if predictor is None:
+        raise HTTPException(status_code=503, detail="Model not loaded yet")
+    try:
+        return recommend_degrees(predictor, req)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -2,7 +2,7 @@
 
 **CM3720 – Machine Learning Continuous Assessment**
 
-An end-to-end machine learning application built on official **University Grants Commission (UGC) of Sri Lanka** multi-year Z-score cutoff tables (**2016/2017 – 2024/2025**). The system forecasts upcoming **2025/2026** minimum Z-score cutoffs across all **25 districts**, **21 state universities**, and **266 active degree programs**, and helps G.C.E. A/L students classify course eligibility (*Safe / Borderline / Competitive*) with calibrated 80% confidence intervals.
+This application uses official **University Grants Commission (UGC) of Sri Lanka** cutoff tables through **2024/2025** to forecast minimum Z-scores for the **2025/2026** admission intake. The forecast catalogue covers **25 districts** and **266 course–university combinations**. Students can explore forecast ranges and shortlist degrees by subject requirements and interests.
 
 ---
 
@@ -11,6 +11,17 @@ An end-to-end machine learning application built on official **University Grants
 * **GitHub Repository:** https://github.com/Rashmika-D-N/ML_L3S1
 * **Published Dataset (Hugging Face Datasets):** https://huggingface.co/datasets/MeGaMiNd998/sri-lanka-ugc-zscore-cutoffs
 * **Live Deployed Application (Hugging Face Spaces):** https://huggingface.co/spaces/MeGaMiNd998/sl-ugc-zscore-predictor
+
+---
+
+## Application features
+
+* **Course Cutoff Predictor** shows the predicted cutoff, 80% target prediction interval and historical trend for a district and degree.
+* **Student Eligibility Finder** compares a student's Z-score with forecast cutoffs for courses matching their filters.
+* **Find Degrees for Me** ranks options by field of interest, verified A/L requirements and predicted cutoff. Within equally matched options, the highest cutoff at or below the student's score comes first, followed by the closest stretch options. The app checks A/L requirements for 69 course–university combinations and flags the remaining combinations for verification.
+* **Model & Benchmark Insights** shows the held-out results and empirical interval coverage.
+
+Use the [UGC admissions handbook](https://www.ugc.ac.lk/downloads/admissions/Handbook_2025_26/student_handbook_english.pdf) to confirm official course requirements and any additional checks.
 
 ---
 
@@ -32,10 +43,10 @@ An end-to-end machine learning application built on official **University Grants
 | Model | Val MAE (2023) | Test MAE (2024) | Test RMSE | Test $R^2$ | Cold-Start MAE |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | **Stacking Ensemble (40% LGBM + 20% XGB + 40% CatBoost)** | **0.11535** | 0.11381 | **0.16791** | **0.85108** | **0.17182** |
-| **LightGBM (Optuna Tuned)** | 0.11853 | **0.10755** | 0.17416 | 0.83979 | 0.17577 |
+| **LightGBM (Optuna Tuned)** | 0.11853 | 0.10755 | 0.17416 | 0.83979 | 0.17577 |
 | **XGBoost (Optuna Tuned)** | 0.11741 | 0.12196 | 0.17384 | 0.84037 | 0.18067 |
 | **CatBoost (Optuna Tuned)** | 0.11749 | 0.12323 | 0.17354 | 0.84092 | 0.17301 |
-| Naive Last-Year Prior *(Domain Benchmark)* | 0.11879 | 0.10644 | 0.17598 | 0.83642 | 0.17617 |
+| Historical cutoff prior *(Domain Benchmark)* | 0.11879 | **0.10644** | 0.17598 | 0.83642 | 0.17617 |
 | Single Decision Tree *(Baseline)* | 0.13529 | 0.13899 | 0.20508 | 0.77786 | 0.31041 |
 | Linear Regression *(Baseline)* | 0.12177 | 0.15933 | 0.20748 | 0.77262 | 0.17373 |
 | Ridge Regression *(Baseline)* | 0.12174 | 0.16532 | 0.21410 | 0.75789 | 0.19669 |
@@ -50,9 +61,12 @@ An end-to-end machine learning application built on official **University Grants
 ## Project Structure
 
 ```text
+├── app.py                 # Gradio interface for Hugging Face Spaces
 ├── app/                   # FastAPI backend & interactive HTML/CSS/JS frontend
-│   ├── main.py            # REST API (/api/predict, /api/eligible, /api/metadata, /api/model-stats)
+│   ├── main.py            # REST API for forecasts, eligibility, recommendations and model statistics
 │   ├── predictor.py       # Stacking ensemble inference engine
+│   ├── recommendations.py # Interest-based ranking using forecast cutoffs
+│   ├── handbook_rules.py  # Verified A/L requirements from the 2025/26 UGC handbook
 │   └── static/            # Responsive web UI with Chart.js trend visualizations
 ├── data/
 │   ├── raw/               # Official UGC PDFs (ignored in Git; parser reads from here)
@@ -69,6 +83,7 @@ An end-to-end machine learning application built on official **University Grants
 ├── render.yaml            # One-click Render Blueprint deployment config
 ├── requirements.txt       # Full training + EDA + app dependencies
 ├── requirements-app.txt   # Slim runtime dependencies for fast cloud deployment
+├── requirements-hf.txt    # Runtime dependencies for the Gradio interface
 └── README.md
 ```
 
@@ -108,6 +123,6 @@ Open `http://127.0.0.1:8000` (interactive API docs at `http://127.0.0.1:8000/doc
 2. Connect your GitHub repo `Rashmika-D-N/ML_L3S1`.
 3. Render automatically detects `render.yaml` and `Dockerfile`, builds the slim container, and exposes your public HTTPS link!
 
-### Option B: Hugging Face Spaces (Docker)
-1. Create a new **Space** on [huggingface.co/spaces](https://huggingface.co/spaces) with SDK = **Docker**.
-2. Push this repo (or link GitHub) — the `Dockerfile` already exposes port `7860` expected by HF Spaces.
+### Option B: Hugging Face Spaces (Gradio)
+
+The [public Space](https://huggingface.co/spaces/MeGaMiNd998/sl-ugc-zscore-predictor) runs `app.py` with the `app/` package and saved files in `models/`. The regular prediction and shortlist buttons run on CPU. The Space registers a separate ZeroGPU diagnostic callback when deployed on ZeroGPU hardware.
